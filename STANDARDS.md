@@ -1,64 +1,75 @@
-# STANDARDS
+# STANDARDS.md — Yoker Program Technical Standard
 
-## Purpose
+> Normative for every yoker-* Python project. Distributed verbatim to every
+> project; the program level holds the master copy. Conformance is audited
+> from the program level by the project-management tooling.
 
-This document is the shared quality bar for the yoker 1.0 pet-store showcase
-packages. Both `yoker-assistant` and its sister project
-`yoker-writing-assistant` inherit these standards. Each project carries its own
-copy; the two copies are kept in sync. Anything not governed here is left to
-each project's own judgment.
+## 1. Python
+- `requires-python = ">=3.11"` — 3.10 is EOL, never a floor
+- Test matrix: **3.11, 3.12, 3.13** (tox legs + CI; 3.14 optional, non-gating)
+- Development interpreter: **3.13**, pinned by a committed `.python-version` file
 
-## Doc voice
+## 2. Build & packaging
+- Backend: **hatchling**, with explicit src mapping:
 
-Docs are written as "how was this built?" tutorials. A reader follows the
-journey from an empty repo to a working package and understands why each
-decision was made along the way. We do not write reference docs. We do not write
-spec dumps. The build narrative is a deliverable, not an afterthought: if a
-choice was made, the docs explain it.
+  ```toml
+  [build-system]
+  requires = ["hatchling"]
+  build-backend = "hatchling.build"
 
-## Ultra clean
+  [tool.hatch.build.targets.wheel]
+  packages = ["src/<package>"]
+  ```
 
-Small surface area. Clear module boundaries. No dead code. No speculative
-abstractions. Every line earns its place. If a reader asks "why does this
-exist?" the answer should be obvious from the code and the docs together.
-When in doubt, cut it.
+- Dev tooling → `[dependency-groups] dev` (pytest, pytest-cov, pytest-asyncio,
+  pytest-mock, mypy, types-PyYAML, ruff, tox, tox-uv, build, twine, coveralls)
+- `docs` stays an extra in `[project.optional-dependencies]`
+- `[tool.uv.sources]` / `[tool.uv.workspace]` are local-dev only — removed before publish
+- `uv.lock` committed; all commands run via `uv run` / `uvx`, never bare
 
-## Tight code: right tool for the right job
+## 3. Project layout
+- `src/<package>/ · tests/ · docs/ · examples/` · `Makefile · README.md ·
+  AGENTS.md · STANDARDS.md · uv.lock · .python-version · .gitignore ·
+  .github/workflows/ci.yml`; `SESSION.md` gitignored and never committed
+- Separate repos: no uv workspace spanning program projects
 
-Each side does exactly its job and nothing more. In `yoker-assistant`, Python
-owns the cheap structured loop: poll the mailbox, parse the message, hand off
-to the agent, send the reply. The agent owns the reasoning. No agent cost is
-spent on structured work. No Python is spent on reasoning. The principle is
-plain: the right tool does the right job, and the two halves do not bleed into
-each other.
+## 4. Tooling profile
+| Tool | Settings |
+|---|---|
+| ruff | `line-length 100 · indent-width 2 · target-version py311`; select `E,W,F,I,B,C4,UP` (ignore E501); `known-first-party = ["<package>"]`; format: double quotes, spaces |
+| mypy | `python_version 3.11`; `disallow_untyped_defs, disallow_incomplete_defs, check_untyped_defs, disallow_untyped_decorators, no_implicit_optional, warn_return_any, warn_redundant_casts, warn_unused_ignores, warn_unused_configs, warn_no_return, strict_equality` |
+| pytest | `testpaths = ["tests"] · asyncio_mode = "auto" · coverage on src, branch=true` |
+| tox | legs py311/py312/py313, runner `uv-venv-lock-runner` |
 
-## Limited but useful tests
+## 5. Makefile contract
+| Target | Requirement |
+|---|---|
+| `env-dev`, `env-run`, `install-pythons` | required |
+| `test` (supports `TEST=file\|file:test`), `test-cov`, `test-all` | required |
+| `format`, `format-check`, `lint`, `typecheck` | required |
+| `check` | = `format-check + lint + typecheck + test` |
+| `run` | required for app projects; libraries omit |
+| `docs`, `docs-view` | required when `docs/` exists |
+| `build`, `pre-publish`, `publish`, `clean`, `clean-all` | required |
+| `help` | required **and the default target** |
 
-Tests are behavior-based, not implementation-based. They cover what matters:
-the handoff contract between Python and the agent, the polling logic, and the
-mailbox integration seam. They are not exhaustive. They are not minimal. The
-word is "useful" — a test has to be one that would actually catch a real
-regression, or it does not belong here.
+Rules: `format-check` is verify-only and never invokes `format`; `check` never
+mutates code (CI-compatible); the utility include `-include ~/.yoker/Makefile`
+is optional — every project must work fully without it.
 
-## c3 to yoker adaptation
+## 6. CI
+- Jobs: `test` (matrix 3.11–3.13 × OS-ubuntu/macos; Coveralls upload once) ·
+  `lint` (ruff + `ruff format --check`) · `typecheck` (mypy)
+- `astral-sh/setup-uv@v8.2.0`; `uv sync --frozen --all-extras`
+- Triggers: push to `master` + `pull_request` + `workflow_dispatch`
+- CI runs verify-only targets only — never `make check`/`make format`
 
-`c3` (`../c3`) is the heritage. Agent definitions and skills are adapted from
-it. We keep the concepts — what an agent is, what a skill is — and rework the
-mechanics for the yoker context. c3 runs inside Claude Code with its own
-orchestrator; yoker is an SDK / runtime with different mechanics. The
-adaptation is about the mechanics, not the ideas. Be explicit, in each adapted
-piece, about what is kept verbatim and what is reworked.
-
-## Showcase quality
-
-These projects are reference material for yoker 1.0. People will read them to
-learn how to build a yoker package. They set the bar. That is the weight they
-carry, and it is why ultra clean and tight code are non-negotiable.
-
-## The two modes
-
-The pair demonstrates yoker's two modes. `yoker-assistant` is yoker-as-SDK:
-Python owns the process and calls yoker as a library.
-`yoker-writing-assistant` is yoker-as-runtime: yoker is the entry point and the
-package runs under it. Each project's own docs explain its specific mode. This
-shared bar governs both.
+## 7. Conformance checklist (program-level audit = grep per project)
+- [ ] local `STANDARDS.md` identical to master copy
+- [ ] `requires-python = ">=3.11"`
+- [ ] `build-backend = "hatchling.build"` with explicit wheel mapping
+- [ ] dev tools in `[dependency-groups]`, not `[project.optional-dependencies]`
+- [ ] Makefile has `help` as default target
+- [ ] Makefile: `format-check` does not invoke `format`
+- [ ] CI matrix `["3.11", "3.12", "3.13"]`; `uv sync --frozen --all-extras`
+- [ ] `.python-version` contains `3.13`

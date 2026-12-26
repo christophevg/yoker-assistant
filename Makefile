@@ -1,18 +1,22 @@
+.DEFAULT_GOAL := help
 -include Makefile.local
--include ~/.yoker/Makefile
+-include $(HOME)/.yoker/Makefile
 
-.PHONY: env-dev env-run install-pythons test test-cov test-all format format-check lint typecheck check run docs docs-view build pre-publish publish publish-test clean clean-all help
+.PHONY: help env-dev env-run install-pythons test test-cov test-all format format-check lint typecheck check run docs docs-view build pre-publish publish publish-test clean clean-all
+
+help: ## Show available targets
+	@awk 'BEGIN {FS = ":.*?## "} /^[a-zA-Z_-]+:.*?## / {printf "  %-18s %s\n", $$1, $$2}' $(firstword $(MAKEFILE_LIST))
 
 ## Environment
 
 env-dev: ## Install all dependencies (dev + docs)
-	uv sync --all-extras
+	uv sync --all-extras --group dev
 
 env-run: ## Install runtime dependencies only
-	uv sync
+	uv sync --no-dev --no-group dev
 
-install-pythons: ## Install Python 3.11, 3.12
-	uv python install 3.11 3.12
+install-pythons: ## Install Python 3.11, 3.12, 3.13
+	uv python install 3.11 3.12 3.13
 
 ## Testing
 
@@ -100,3 +104,5 @@ clean: ## Remove build artifacts
 
 clean-all: clean ## Remove virtualenv and lock file
 	rm -rf .venv uv.lock
+
+-include $(HOME)/.yoker/Makefile.local
