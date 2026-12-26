@@ -26,9 +26,11 @@ for architecture, security, and configuration.
 
 Initial release candidate. The loop, the agent seam, the mailbox seam,
 the bounded tool set, the custom md→html tool, the tests, and
-`SECURITY.md` are all in place. All quality gates green. See
-[`TODO.md`](TODO.md) for the remaining backlog (HTML styling polish,
-attachment handling, batch processing, `make run-demo`).
+`SECURITY.md` are all in place. All quality gates green. Remaining
+backlog items (HTML styling polish, attachment handling, batch
+processing, `make run-demo`) are tracked as
+[GitHub issues](https://github.com/christophevg/yoker-assistant/issues)
+labeled `backlog` / `prio:low`.
 
 ## What It Does
 
